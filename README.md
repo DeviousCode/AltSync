@@ -77,8 +77,9 @@ The output is `release/AltSync_Setup.exe`. Provide the matching source ZIP and
 
 The installer is currently unsigned. Checksums identify a particular published
 artifact; builds are not claimed to be byte-for-byte reproducible. GitHub Actions
-can build artifacts from the published source but has not yet been run for this
-repository.
+runs backend regression checks on source changes. A separate installer workflow
+can build artifacts from the published source; that build has not yet been run
+for this repository.
 
 ## Development and hosting
 

@@ -27,14 +27,14 @@ class InstallRepairTests(unittest.TestCase):
         (self.target/'AltSync.toc.new').touch()
         (self.target/'AltSync.lua.new').write_text('preserve nonempty file')
         (self.addons/'OtherAddon').mkdir()
-        self.assertEqual(install(self.exe,SOURCE),self.target)
+        self.assertTrue(install(self.exe,SOURCE).samefile(self.target))
         for name in ('AltSync.toc','AltSync.lua'):
             self.assertEqual((self.target/name).read_bytes(),(SOURCE/name).read_bytes())
         self.assertFalse((self.target/'AltSync.toc.new').exists())
         self.assertTrue((self.target/'AltSync.lua.new').exists())
         self.assertTrue((self.addons/'OtherAddon').exists())
         self.assertFalse(list(self.target.glob('*.tmp')))
-        self.assertEqual(install(self.exe,SOURCE),self.target)
+        self.assertTrue(install(self.exe,SOURCE).samefile(self.target))
     def test_bad_destination(self):
         self.target.mkdir();(self.target/'AltSync.lua').mkdir()
         with self.assertRaises(ValueError):install(self.exe,SOURCE)

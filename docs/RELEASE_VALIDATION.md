@@ -46,7 +46,8 @@ Tests with mocked Discord and synthetic deployed accounts are explicitly separat
 from live nickname tests. The source has not had an independent security audit.
 The installer is unsigned, and clean-machine testing without Python, extended
 memory soak and sustained live multi-user/multi-server usage are not exhaustive.
-GitHub Actions workflows are provided but have not yet run for this repository.
+GitHub Actions runs backend regression checks on source changes. The separate
+installer build workflow has not yet run for this repository.
 
 Successful free-tier requests are not proof of CPU headroom: some samples exceeded
 10 ms. See ../cloudflare/CAPACITY.md. Production-origin voice-exit/termination
