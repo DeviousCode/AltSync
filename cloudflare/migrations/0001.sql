@@ -1,0 +1,13 @@
+CREATE TABLE approved_guilds(id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE accounts(uid TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, display TEXT NOT NULL, guilds TEXT NOT NULL DEFAULT '[]', generation INTEGER NOT NULL DEFAULT 0, session TEXT, sequence INTEGER NOT NULL DEFAULT -1, expires INTEGER NOT NULL DEFAULT 0, character TEXT NOT NULL DEFAULT '', realm TEXT NOT NULL DEFAULT '', last_state INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX accounts_expiry ON accounts(expires);
+CREATE TABLE profiles(uid TEXT NOT NULL, gid TEXT NOT NULL, policy TEXT NOT NULL, voice INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0, pending TEXT, PRIMARY KEY(uid,gid));
+CREATE INDEX profiles_retry ON profiles(retry_at);
+CREATE TABLE locks(uid TEXT PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE oauth(state_hash TEXT PRIMARY KEY, claim_hash TEXT NOT NULL, expires INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', uid TEXT, display TEXT, guilds TEXT);
+CREATE INDEX oauth_expiry ON oauth(expires);
+CREATE TABLE throttles(key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL);
+CREATE INDEX throttles_expiry ON throttles(expires);
+CREATE TABLE discord_limits(key TEXT PRIMARY KEY, until_ms INTEGER NOT NULL);
+CREATE TABLE interaction_replays(id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+INSERT INTO approved_guilds(id) VALUES ('865426173584212038');

@@ -1,0 +1,15 @@
+{
+  // TEMPLATE ONLY: create a NEW altsync-db after staging acceptance.
+  // Do not reuse the test or any pre-existing application database.
+  "name": "altsync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "d1_databases": [{"binding":"DB","database_name":"altsync-db","database_id":"REPLACE_WITH_NEW_ALTSYNC_DB_ID","migrations_dir":"migrations"}],
+  "vars": {"APPLICATION_ID":"1576505764334411826","DISCORD_PUBLIC_KEY":"b8d81933921266092b4e9abc8949bad7b69df7798f6bd1d5648daec0ee6be457","MODE":"production","MAX_GUILDS":"3","PUBLIC_ORIGIN":"https://altsync.nametaken.net"},
+  "routes": [{"pattern":"altsync.nametaken.net","custom_domain":true}],
+  "triggers": {"crons":["* * * * *"]},
+  "observability": {"enabled":false}
+}

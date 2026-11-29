@@ -1,0 +1,14 @@
+{
+  "name": "altsync-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  // Source template: create your own isolated D1 database, then copy this file
+  // to wrangler.local.jsonc and fill in its ID. Local configuration is ignored.
+  "d1_databases": [{"binding":"DB","database_name":"altsync-test-db","database_id":"REPLACE_WITH_YOUR_DEVELOPMENT_DATABASE_ID","migrations_dir":"migrations"}],
+  "vars": {"APPLICATION_ID":"1576505764334411826","DISCORD_PUBLIC_KEY":"b8d81933921266092b4e9abc8949bad7b69df7798f6bd1d5648daec0ee6be457","MODE":"development","MAX_GUILDS":"3","PUBLIC_ORIGIN":"https://altsync-test.onionbox.workers.dev"},
+  "triggers": {"crons":["* * * * *"]},
+  "observability": {"enabled":false}
+}

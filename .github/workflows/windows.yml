@@ -1,0 +1,54 @@
+name: Build unsigned Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      host_url:
+        description: 'Public host origin; blank uses https://altsync.nametaken.net'
+        required: false
+        type: string
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    env:
+      ALTSYNC_PUBLIC_URL: ${{ inputs.host_url || vars.ALTSYNC_PUBLIC_URL || 'https://altsync.nametaken.net' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Inno Setup
+        shell: powershell
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $compiler = Join-Path $env:RUNNER_TEMP 'InnoSetup6'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $setup
+          $signature = Get-AuthenticodeSignature $setup
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Pyrsys B.V.') { throw 'Compiler signature invalid' }
+          $result = Start-Process $setup -ArgumentList @('/PORTABLE=1','/CURRENTUSER','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS',('/DIR="'+$compiler+'"')) -WindowStyle Hidden -PassThru -Wait
+          if ($result.ExitCode -ne 0) { throw 'Compiler extraction failed' }
+          "ISCC=$compiler\ISCC.exe" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Tests
+        run: |
+          python -m pip install -r requirements-test.txt
+          python -m unittest discover -v
+      - name: Build installer
+        shell: cmd
+        run: BUILD_WINDOWS.bat
+      - name: Audit player and source
+        run: .\.venv-build\Scripts\python.exe tools/audit_release.py --bundle dist/AltSync
+      - name: Export corresponding source
+        run: .\.venv-build\Scripts\python.exe tools/export_source.py --output release/AltSync-0.7.3-source.zip
+      - name: Write artifact checksums
+        run: .\.venv-build\Scripts\python.exe tools/write_checksums.py --output release/SHA256SUMS.txt release/AltSync_Setup.exe release/AltSync-0.7.3-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AltSync-Windows-unsigned
+          path: |
+            release/AltSync_Setup.exe
+            release/SHA256SUMS.txt
+            release/AltSync-0.7.3-source.zip
+          if-no-files-found: error

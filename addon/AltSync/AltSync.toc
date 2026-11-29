@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: AltSync
+## Notes: SushiCode character identity bridge (local companion required)
+## Author: SushiCode
+## Version: 0.6.0
+AltSync.lua

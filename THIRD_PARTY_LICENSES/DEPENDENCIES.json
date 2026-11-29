@@ -1,0 +1,61 @@
+{
+  "python": "3.14.0",
+  "openssl": "OpenSSL 3.0.18 30 Sep 2025",
+  "packages": [
+    {
+      "name": "Pillow",
+      "version": "12.3.0",
+      "license": "MIT-CMU",
+      "source": "https://pypi.org/project/Pillow/12.3.0/#files",
+      "texts": [
+        "Pillow-12.3.0-LICENSE.txt"
+      ]
+    },
+    {
+      "name": "mss",
+      "version": "10.2.0",
+      "license": "MIT License",
+      "source": "https://pypi.org/project/mss/10.2.0/#files",
+      "texts": [
+        "mss-10.2.0-LICENSE.txt.txt"
+      ]
+    },
+    {
+      "name": "psutil",
+      "version": "7.2.2",
+      "license": "BSD-3-Clause",
+      "source": "https://pypi.org/project/psutil/7.2.2/#files",
+      "texts": [
+        "psutil-7.2.2-LICENSE.txt"
+      ]
+    },
+    {
+      "name": "pystray",
+      "version": "0.19.5",
+      "license": "LGPLv3",
+      "source": "https://pypi.org/project/pystray/0.19.5/#files",
+      "texts": [
+        "pystray-0.19.5-COPYING.txt",
+        "pystray-0.19.5-COPYING.LGPL.txt"
+      ]
+    },
+    {
+      "name": "six",
+      "version": "1.17.0",
+      "license": "MIT",
+      "source": "https://pypi.org/project/six/1.17.0/#files",
+      "texts": [
+        "six-1.17.0-LICENSE.txt"
+      ]
+    },
+    {
+      "name": "pyinstaller",
+      "version": "6.22.3",
+      "license": "GPLv2-or-later with a special exception which allows to use PyInstaller to build and distribute non-free programs (including commercial ones)",
+      "source": "https://pypi.org/project/pyinstaller/6.22.3/#files",
+      "texts": [
+        "pyinstaller-6.22.3-COPYING.txt.txt"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+CREATE TABLE scheduler_cursor(id INTEGER PRIMARY KEY CHECK(id=1), uid TEXT NOT NULL DEFAULT '', gid TEXT NOT NULL DEFAULT '');
+INSERT INTO scheduler_cursor(id) VALUES(1);

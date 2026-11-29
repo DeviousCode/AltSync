@@ -1,0 +1,9 @@
+{
+  "name": "sushicode-altsync-backend",
+  "private": true,
+  "version": "0.8.0-dev",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {"test": "tsx --test test/*.test.ts", "typecheck": "tsc --noEmit", "benchmark:mock": "tsx tools/stress_backend.ts"},
+  "devDependencies": {"@cloudflare/workers-types": "latest", "tsx": "^4.20.0", "typescript": "^5.9.0", "@types/node": "^24.0.0", "wrangler": "4.161.0"}
+}
