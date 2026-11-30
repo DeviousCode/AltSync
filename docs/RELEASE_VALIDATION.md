@@ -46,8 +46,16 @@ Tests with mocked Discord and synthetic deployed accounts are explicitly separat
 from live nickname tests. The source has not had an independent security audit.
 The installer is unsigned, and clean-machine testing without Python, extended
 memory soak and sustained live multi-user/multi-server usage are not exhaustive.
-GitHub Actions runs backend regression checks on source changes. The separate
-installer build workflow has not yet run for this repository.
+GitHub Actions runs backend regression checks on source changes. The Windows
+release workflow completed successfully for v0.7.3:
+https://github.com/DeviousCode/AltSync/actions/runs/46358741293
+It built and audited the player, ran the Python tests, exported matching source,
+and generated provenance for the installer, source archive and checksum file.
+The publication job verified SHA-256 checksums and all three attestations before
+publishing. The four public release downloads were independently downloaded and
+checked against GitHub asset digests; checksum entries and attested subject hashes
+also matched. This establishes the published build provenance, not an independent
+security audit or a new live gameplay test of the GitHub-built executable.
 
 Successful free-tier requests are not proof of CPU headroom: some samples exceeded
 10 ms. See ../cloudflare/CAPACITY.md. Production-origin voice-exit/termination
