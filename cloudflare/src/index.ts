@@ -3,6 +3,7 @@ import {APIError,discord,eligibility,voice} from './discord';
 import {newProfile,observe,desired,Profile} from './policy';
 import {verifyInteraction} from './interactions';
 import {retryDelay} from './retry';
+import {discoverServers,serverBatch} from './servers';
 interface Env {DB:D1Database;DISCORD_BOT_TOKEN:string;DISCORD_CLIENT_SECRET:string;INTERNAL_SECRET:string;APPLICATION_ID:string;DISCORD_PUBLIC_KEY:string;MODE:string;MAX_GUILDS:string;PUBLIC_ORIGIN?:string;discordLimitChecked?:boolean}
 type Account={uid:string;token_hash:string;display:string;guilds:string;generation:number;session:string|null;sequence:number;expires:number;character:string;realm:string;last_state:number;active_count?:number};
 type Row={uid:string;gid:string;policy:string;voice:number;retry_at:number;failures:number;pending:string|null;approved?:number;rate_until?:number};
@@ -97,7 +98,7 @@ async function reconcile(e:Env,uid:string,gid:string,lockedAccount?:Account):Pro
     return error instanceof HTTPError?error.message:'Discord temporarily unavailable; restoration retry persisted';
   }
 }
-async function view(e:Env,a:Account){const guilds=JSON.parse(a.guilds) as string[];const rows=await e.DB.prepare('SELECT id FROM approved_guilds WHERE enabled=1 LIMIT 10').all<{id:string}>();const servers=[];for(const {id} of rows.results){try{const check=await eligibility(e,id,a.uid);if(!check.guild)continue;const row=await e.DB.prepare('SELECT policy FROM profiles WHERE uid=? AND gid=?').bind(a.uid,id).first<{policy:string}>();const p=row?JSON.parse(row.policy):newProfile(check.member.nick??null);servers.push({id,name:check.guild.name,problem:check.problem,enabled:guilds.includes(id),mode:p.mode,override:p.override||'',baseline:p.baseline,generated:p.generated});}catch(error){if(error instanceof APIError&&error.status===404&&error.code===10007)continue;throw error;}}return {display:a.display,servers};}
+async function view(e:Env,a:Account){return {display:a.display,servers:await discoverServers(e,a)};}
 async function clear(e:Env,a:Account,revoke=false){await lock(e,a.uid,async()=>{a=await fresh(e,a);await e.DB.prepare('UPDATE accounts SET character=?,realm=?,expires=0,generation=generation+1,session=NULL,token_hash=? WHERE uid=?').bind('','',revoke?await hash(random()):a.token_hash,a.uid).run();if(revoke){await e.DB.prepare('UPDATE profiles SET policy=json_set(policy,\'$.enabled\',json(\'false\')),retry_at=0 WHERE uid=?').bind(a.uid).run();await e.DB.prepare('UPDATE accounts SET guilds=? WHERE uid=?').bind('[]',a.uid).run();}});for(const gid of JSON.parse(a.guilds))await reconcile(e,a.uid,gid);}
 
 async function route(r:Request,e:Env,ctx:ExecutionContext):Promise<Response>{
@@ -129,6 +130,13 @@ async function route(r:Request,e:Env,ctx:ExecutionContext):Promise<Response>{
   }
   if(r.method!=='POST')return json({error:'Not found'},404);
   const d=await body(r);
+  if(path==='/internal/servers'){
+    if(!e.INTERNAL_SECRET||r.headers.get('Authorization')!=='Bearer '+e.INTERNAL_SECRET)throw new HTTPError(401,'Unauthorized');
+    if(typeof d.uid!=='string'||!/^\d+$/.test(d.uid)||!Array.isArray(d.guilds)||d.guilds.length>5||d.guilds.some((id:unknown)=>typeof id!=='string'||!/^\d+$/.test(id)))throw new HTTPError(400,'Invalid discovery batch');
+    const linked=await e.DB.prepare('SELECT * FROM accounts WHERE uid=?').bind(d.uid).first<Account>();
+    if(!linked)throw new HTTPError(404,'Account unavailable');
+    return json({servers:await serverBatch(e,linked,d.guilds)});
+  }
   if(path==='/internal/reconcile'){
     if(!e.INTERNAL_SECRET||r.headers.get('Authorization')!=='Bearer '+e.INTERNAL_SECRET)throw new HTTPError(401,'Unauthorized');
     if(!Array.isArray(d.rows)||d.rows.length>2)throw new HTTPError(400,'Invalid batch');

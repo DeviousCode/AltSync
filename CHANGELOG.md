@@ -1,5 +1,11 @@
 # Changelog
 
+## Hosted backend — Automatic server discovery
+- Discover mutual Discord servers from current bot installations rather than a
+  seeded test-server list. Existing companions can refresh without reinstalling.
+- Preserve explicit player opt-in, operator blocks, membership and role checks.
+- Bound discovery fanout to five installations per handler.
+
 ## 0.7.3 — Connection-status recovery
 - Retry a failed visible-window health probe after 15 seconds instead of leaving
   Backend unavailable stale for two minutes. Successful probes resume the normal

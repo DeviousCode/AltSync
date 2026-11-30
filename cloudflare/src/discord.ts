@@ -22,7 +22,8 @@ export async function voice(e:DiscordEnv,gid:string,uid:string):Promise<boolean>
   catch(error){if(error instanceof APIError&&error.status===404&&error.code===10065)return false;throw error;}
 }
 export async function eligibility(e:DiscordEnv,gid:string,uid:string){
-  if(!await e.DB.prepare('SELECT id FROM approved_guilds WHERE id=? AND enabled=1').bind(gid).first())return {problem:'Server is not approved.'};
+  const approval=await e.DB.prepare('SELECT enabled FROM approved_guilds WHERE id=?').bind(gid).first<{enabled:number}>();
+  if(approval?.enabled===0)return {problem:'Server is disabled by the service operator.'};
   const guild=await discord(e,`/guilds/${gid}`),member=await discord(e,`/guilds/${gid}/members/${uid}`),bot=await discord(e,`/guilds/${gid}/members/${e.APPLICATION_ID}`),roles=await discord(e,`/guilds/${gid}/roles`);
   const botRoles=roles.filter((r:any)=>r.id===gid||bot.roles.includes(r.id));
   const permissions=botRoles.reduce((p:bigint,r:any)=>p|BigInt(r.permissions),0n);
@@ -33,5 +34,8 @@ export async function eligibility(e:DiscordEnv,gid:string,uid:string){
   else if(member.user.bot)problem='Only human members are eligible.';
   else if(!(permissions&8n)&&!(permissions&(1n<<27n)))problem='Bot needs Manage Nicknames.';
   else if(a.position<b.position||(a.position===b.position&&BigInt(a.id)>=BigInt(b.id)))problem='Bot role must be above your highest role.';
+  // Discord verifies installation and membership; a browser-supplied guild ID
+  // or OAuth membership alone never grants nickname authority. Preserve blocks.
+  if(!problem)await e.DB.prepare('INSERT OR IGNORE INTO approved_guilds(id) VALUES(?)').bind(gid).run();
   return {problem,guild,member};
 }

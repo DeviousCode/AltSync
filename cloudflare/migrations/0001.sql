@@ -10,4 +10,3 @@ CREATE TABLE throttles(key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INT
 CREATE INDEX throttles_expiry ON throttles(expires);
 CREATE TABLE discord_limits(key TEXT PRIMARY KEY, until_ms INTEGER NOT NULL);
 CREATE TABLE interaction_replays(id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
-INSERT INTO approved_guilds(id) VALUES ('865426173584212038');

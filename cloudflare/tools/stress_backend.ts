@@ -19,6 +19,7 @@ const DB:any={prepare(sql:string){
 const env:any={DB,APPLICATION_ID:'999',DISCORD_BOT_TOKEN:'mock-only',INTERNAL_SECRET:'mock-only'};
 const ctx:any={waitUntil:()=>{}};
 const gid='865426173584212038';
+db.prepare('INSERT INTO approved_guilds(id) VALUES(?)').run(gid);
 const users=Array.from({length:100},(_,i)=>String(100000+i));
 const tokens=new Map<string,string>(),sessions=new Map<string,string>();
 const nicks=new Map<string,string|null>();

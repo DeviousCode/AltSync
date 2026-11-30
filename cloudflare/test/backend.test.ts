@@ -8,7 +8,7 @@ import {newProfile} from '../src/policy';
 
 class DB {
   db=new DatabaseSync(':memory:');
-  constructor(){this.db.exec(readFileSync('migrations/0001.sql','utf8'));this.db.exec(readFileSync('migrations/0002_scheduler_cursor.sql','utf8'));}
+  constructor(){this.db.exec(readFileSync('migrations/0001.sql','utf8'));this.db.exec(readFileSync('migrations/0002_scheduler_cursor.sql','utf8'));this.db.exec("INSERT INTO approved_guilds(id) VALUES ('865426173584212038')");}
   prepare(sql:string){
     const db=this.db;
     const make=(values:any[]=[])=>({
@@ -33,6 +33,7 @@ test('real SQL session fencing, nickname apply/restore and manual protection (mo
   globalThis.fetch=async(input:any,init:any={})=>{
     assert.notEqual(init.redirect,'error','Cloudflare supports only follow/manual redirect modes');
     const path=new URL(String(input)).pathname;
+    if(path==='/api/v10/users/@me/guilds')return Response.json([{id:gid},{id:secondary}]);
     if(path==='/internal/reconcile')return worker.fetch(new Request(String(input),init),env,ctx);
     if(path.endsWith('/voice-states/'+uid))return Response.json(inVoice?{channel_id:'voice'}:{code:10065},{status:inVoice?200:404});
     if(path.endsWith('/members/999'))return Response.json({roles:['bot']});
@@ -85,7 +86,7 @@ test('real SQL session fencing, nickname apply/restore and manual protection (mo
     const next=await (await call('/session',{})).json() as any;
     assert.equal((await call('/state',{session:first.session,sequence:8,character:'Old Session',realm:''})).status,409);
     assert.equal(nick,'Manual name');
-    DB1.db.prepare('INSERT INTO approved_guilds(id) VALUES(?)').run(secondary);
+    assert.ok(DB1.db.prepare('SELECT id FROM approved_guilds WHERE id=?').get(secondary),'verified installation is discovered without a seed');
     assert.equal((await call('/account/server',{guild:secondary,enabled:true,mode:'full',override:''})).status,200);
     DB1.db.prepare('UPDATE accounts SET last_state=0').run();
     await call('/state',{session:next.session,sequence:1,character:'Another Character',realm:''});
@@ -115,6 +116,55 @@ test('voice disconnected is distinct from permission and transient failures',asy
     globalThis.fetch=async()=>Response.json({code:50001},{status:403});await assert.rejects(()=>voice(env,'1','2'),APIError);
     globalThis.fetch=async()=>Response.json({code:0},{status:503});await assert.rejects(()=>voice(env,'1','2'),APIError);
   }finally{globalThis.fetch=original;DB1.db.close();}
+});
+
+test('discovers mutual bot installations without seeds, preserves blocks and bounds fanout',async()=>{
+  const db=new DB(),uid='123',token='c'.repeat(64);
+  db.db.exec('DELETE FROM approved_guilds');
+  db.db.prepare('INSERT INTO accounts(uid,token_hash,display) VALUES(?,?,?)').run(uid,await sha(token),'Synthetic');
+  const env:any={DB:db,DISCORD_BOT_TOKEN:'mock-only',APPLICATION_ID:'999',INTERNAL_SECRET:'internal',PUBLIC_ORIGIN:'https://test.invalid',MAX_GUILDS:'3'};
+  let ids=Array.from({length:20},(_,i)=>String(1000+i)),outage=false,patches=0;
+  const blocked=ids[1],nonmember=ids[2],missingBot=ids[3],hierarchy=ids[4],permission=ids[5];
+  db.db.prepare('INSERT INTO approved_guilds(id,enabled) VALUES(?,0)').run(blocked);
+  const original=globalThis.fetch;
+  const call=(path:string,data:any,auth=token)=>worker.fetch(new Request('https://test.invalid'+path,{method:'POST',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},body:JSON.stringify(data)}),env,ctx);
+  const children:number[]=[];
+  globalThis.fetch=async(input:any,init:any={})=>{
+    const url=new URL(String(input)),path=url.pathname;
+    if(url.origin==='https://test.invalid'){
+      children.push(JSON.parse(init.body).guilds.length);
+      return worker.fetch(new Request(String(input),init),env,ctx);
+    }
+    assert.equal(init.headers.Authorization,'Bot mock-only');
+    if(path==='/api/v10/users/@me/guilds')return Response.json(outage?{code:0}:ids.map(id=>({id})),{status:outage?503:200});
+    const gid=path.split('/')[4];
+    if(init.method==='PATCH'){patches++;throw new Error('Discovery must never change nicknames');}
+    if(path.endsWith('/members/'+uid))return gid===nonmember?Response.json({code:10007},{status:404}):Response.json({nick:null,roles:['2'],user:{id:uid,bot:false}});
+    if(path.endsWith('/members/999'))return gid===missingBot?Response.json({code:50001},{status:403}):Response.json({roles:['3']});
+    if(path.endsWith('/roles'))return Response.json([{id:gid,position:0,permissions:'0'},{id:'2',position:gid===hierarchy?20:1,permissions:'0'},{id:'3',position:10,permissions:gid===permission?'0':String(1n<<27n)}]);
+    if(path.endsWith('/guilds/'+gid))return Response.json({id:gid,name:'Server '+gid,owner_id:'other'});
+    throw new Error('Unexpected discovery route '+path);
+  };
+  try{
+    assert.equal((await call('/internal/servers',{uid,guilds:ids},'wrong')).status,401);
+    const response=await call('/account',{});assert.equal(response.status,200);
+    const result=await response.json() as any;
+    assert.equal(result.servers.length,17);
+    assert.ok(result.servers.every((s:any)=>!s.enabled),'discovery must not opt users in');
+    assert.ok(!result.servers.some((s:any)=>[blocked,nonmember,missingBot].includes(s.id)));
+    assert.match(result.servers.find((s:any)=>s.id===hierarchy).problem,/above/);
+    assert.match(result.servers.find((s:any)=>s.id===permission).problem,/Manage Nicknames/);
+    assert.ok(children.length>1&&children.every(n=>n<=5));
+    assert.equal(db.db.prepare('SELECT enabled FROM approved_guilds WHERE id=?').get(blocked)?.enabled,0);
+    assert.equal((await call('/account/server',{guild:blocked,enabled:true,mode:'full',override:''})).status,403);
+    assert.equal((await call('/account/server',{guild:nonmember,enabled:true,mode:'full',override:''})).status,503);
+    assert.equal(db.db.prepare('SELECT count(*) AS n FROM profiles').get()?.n,0);
+    ids.push('2000');
+    const refreshed=await (await call('/account',{})).json() as any;
+    assert.ok(refreshed.servers.some((s:any)=>s.id==='2000'),'new installations appear on refresh without relinking');
+    outage=true;assert.equal((await call('/account',{})).status,503,'outages must not masquerade as no eligible servers');
+    assert.equal(patches,0);
+  }finally{globalThis.fetch=original;db.db.close();}
 });
 
 test('character mutation holds one account lock and rechecks a racing manual edit',async()=>{

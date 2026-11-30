@@ -11,8 +11,9 @@ independent security audit or a safety certification.
 - OAuth uses independent short-lived state/polling claims, hashed at rest.
   Atomic transitions reject callback/activation replay. Identity comes from
   Discord's authorized API response, not a client-submitted user ID.
-- Eligible servers must be operator-approved and independently pass membership,
-  bot permission and hierarchy checks before the user opts in.
+- Eligible servers require a verified bot installation, live user membership,
+  bot permission and hierarchy checks before the user opts in. Explicit operator
+  blocks remain enforced; discovery does not enable player synchronization.
 - Account mutation locks, session generations and increasing request sequences
   reject stale companion updates. A persisted intent supports recovery after an
   uncertain Discord PATCH. Manual nickname edits are protected by observation

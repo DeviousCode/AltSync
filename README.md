@@ -29,6 +29,11 @@ Last name, or Automatic in nickname settings; new preferences use Full name.
 Minimizing keeps synchronization active. Actual exit requests nickname restoration.
 The setup guide can be reopened from Settings.
 
+Servers where both you and the AltSync bot are members appear automatically.
+After adding the bot to another server, click the refresh arrow beside Discord
+servers and enable the new server. Missing nickname permissions or role hierarchy
+are shown beside that server; there is no fixed test-server list.
+
 If the character is not detected, keep the marker position visible, select
 **Rescan character**, then type `/altsync` in WoW. The marker has nine positions.
 See [known behavior and validation](docs/RELEASE_VALIDATION.md).

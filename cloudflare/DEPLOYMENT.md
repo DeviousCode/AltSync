@@ -31,10 +31,19 @@ templates; actual database IDs and private local configuration are excluded.
    in the hidden prompt. Use a cryptographically random internal secret.
 7. Configure the HTTPS custom domain only for the new AltSync hostname.
 
-The historical migration includes an initial approved guild for the standard
-service. Independent operators must review/remove that seed and explicitly add
-their own approved guild IDs. Do not assume OAuth guild discovery grants approval.
-Further approvals are operator-only database changes; there is no public admin UI.
+Server discovery uses the bot's current Discord installations and verifies the
+linked user's live membership, bot permissions and role hierarchy. No guild seed
+or manual server ID entry is required. Installing the bot authorizes discovery;
+each player must still explicitly enable synchronization for each server.
+`approved_guilds` records verified installations; setting `enabled=0` explicitly
+blocks a server and discovery never overrides that block. There is no public
+administrative endpoint. Existing seeded entries are harmless but no longer
+control which installed servers are discoverable.
+
+Discovery batches at most five installations per handler and uses authenticated
+internal fanout for larger sets. The current deployment supports fewer than 200
+bot installations; it reports an error rather than silently truncating at that
+boundary. Larger verified bots need paginated discovery before expansion.
 
 ## Discord application
 
@@ -47,7 +56,7 @@ and allow access to the relevant voice channels. Discord cannot rename server
 owners or members above the bot in the role hierarchy.
 
 OAuth requests identify and guilds scopes. Users connect through the companion,
-see eligible approved servers, and opt in without entering user or guild IDs.
+see their mutual installed servers, and opt in without entering user or guild IDs.
 The backend verifies membership and bot eligibility independently.
 
 The retained self-hosted bot receives slash commands through the Gateway.
