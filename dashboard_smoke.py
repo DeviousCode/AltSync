@@ -59,7 +59,9 @@ def shot(name):
 def close_root():
     d.closing=True
     for job in root.tk.call('after','info'):
-        try:root.after_cancel(job)
+        # Cancel scheduling without deleting callbacks registered by child widgets.
+        # Each owning widget deletes its own Tcl command during destruction.
+        try:root.tk.call('after','cancel',job)
         except tk.TclError:pass
     root.destroy()
 shot('overview.png')
