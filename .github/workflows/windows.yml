@@ -1,4 +1,4 @@
-name: Build unsigned Windows installer
+name: Build and publish Windows installer
 on:
   workflow_dispatch:
     inputs:
@@ -13,13 +13,24 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
       ALTSYNC_PUBLIC_URL: ${{ inputs.host_url || vars.ALTSYNC_PUBLIC_URL || 'https://altsync.nametaken.net' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check release version
+        shell: powershell
+        run: |
+          $version = python -c "from version import __version__; print(__version__)"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag must match the application version' }
       - name: Install Inno Setup
         shell: powershell
         run: |
@@ -44,6 +55,19 @@ jobs:
         run: .\.venv-build\Scripts\python.exe tools/export_source.py --output release/AltSync-0.7.3-source.zip
       - name: Write artifact checksums
         run: .\.venv-build\Scripts\python.exe tools/write_checksums.py --output release/SHA256SUMS.txt release/AltSync_Setup.exe release/AltSync-0.7.3-source.zip
+      - name: Attest release files
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            release/AltSync_Setup.exe
+            release/AltSync-0.7.3-source.zip
+            release/SHA256SUMS.txt
+      - name: Preserve attestation bundle
+        shell: powershell
+        env:
+          BUNDLE_PATH: ${{ steps.provenance.outputs.bundle-path }}
+        run: Copy-Item -LiteralPath $env:BUNDLE_PATH -Destination release/AltSync-build-attestation.json
       - uses: actions/upload-artifact@v4
         with:
           name: AltSync-Windows-unsigned
@@ -51,4 +75,35 @@ jobs:
             release/AltSync_Setup.exe
             release/SHA256SUMS.txt
             release/AltSync-0.7.3-source.zip
+            release/AltSync-build-attestation.json
           if-no-files-found: error
+  publish:
+    needs: windows
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: AltSync-Windows-unsigned
+          path: release
+      - name: Verify checksums and provenance before publication
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh attestation verify AltSync_Setup.exe --repo "$GITHUB_REPOSITORY"
+          gh attestation verify AltSync-0.7.3-source.zip --repo "$GITHUB_REPOSITORY"
+          gh attestation verify SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" --verify-tag --title "AltSync $RELEASE_TAG" --notes-file docs/RELEASE_NOTES_0.7.3.md release/AltSync_Setup.exe release/AltSync-0.7.3-source.zip release/SHA256SUMS.txt release/AltSync-build-attestation.json

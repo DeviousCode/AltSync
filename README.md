@@ -82,9 +82,9 @@ The output is `release/AltSync_Setup.exe`. Provide the matching source ZIP and
 
 The installer is currently unsigned. Checksums identify a particular published
 artifact; builds are not claimed to be byte-for-byte reproducible. GitHub Actions
-runs backend regression checks on source changes. A separate installer workflow
-can build artifacts from the published source; that build has not yet been run
-for this repository.
+runs backend regression checks on source changes. The installer workflow builds the published source, creates build attestations,
+and verifies checksums and provenance before publishing a matching version tag
+as a GitHub Release. See the release workflow run for its actual result.
 
 ## Development and hosting
 

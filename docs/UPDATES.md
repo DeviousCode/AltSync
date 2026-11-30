@@ -22,3 +22,14 @@ Backend protocol changes should remain compatible with supported companion
 versions or introduce an explicit migration. Before changing between independent
 backends, stop nickname writers and verify restoration; never copy live session
 credentials or assume generated nicknames are owned by a replacement backend.
+
+Tagged releases are built on GitHub Actions. The workflow publishes the installer,
+matching source archive, SHA-256 checksums and a signed provenance bundle only
+after checking hashes and verifying the attestations. To verify a download:
+
+```sh
+gh attestation verify AltSync_Setup.exe --repo DeviousCode/AltSync
+```
+
+The attestation identifies the GitHub build; it does not Authenticode-sign the
+installer or certify that the code is secure.

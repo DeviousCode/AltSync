@@ -58,7 +58,9 @@ python tools/write_checksums.py --output release/SHA256SUMS.txt release/AltSync_
 The source export contains tracked source and generated dependency notices,
 not .git, private deployment configuration, environments, caches, logs or builds.
 No GitHub upload or release publication is performed by these commands.
-The included GitHub Actions workflow builds artifacts; it does not publish releases.
+The GitHub Actions Windows workflow builds and attests these files. A matching
+version tag (for example v0.7.3) also publishes them as a GitHub Release after
+checksum and provenance verification. Manual workflow runs produce artifacts only.
 
 ## Validation
 
