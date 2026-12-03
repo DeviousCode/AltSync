@@ -2,7 +2,7 @@
 
 **Your character. Your Discord identity. Automatically in sync.**
 
-Windows companion **0.7.3** · World of Warcraft Forever addon **0.6.0** ·
+Windows companion **0.7.4** | World of Warcraft Forever addon **0.6.1** |
 [AGPL-3.0-only](LICENSE)
 
 AltSync updates your nickname in selected Discord servers to match the character
@@ -36,6 +36,11 @@ are shown beside that server; there is no fixed test-server list.
 
 If the character is not detected, keep the marker position visible, select
 **Rescan character**, then type `/altsync` in WoW. The marker has nine positions.
+The expanded game panel includes a **Barcode size** selector. Try
+**Larger (240 x 2)** or **Largest (360 x 3)**, then type `/reload` in WoW to load
+its updated addon. Select **Rescan character** and type `/altsync` to test.
+The default remains **Standard (120 x 1)**. Detection automatically handles
+supported fractional scaling and calibrates brightness-shifted barcode colors.
 See [known behavior and validation](docs/RELEASE_VALIDATION.md).
 
 ## What does it access?
@@ -46,8 +51,8 @@ checks process/window information to know when to look. It sends the confirmed
 character name/realm, session information, and chosen preferences to the backend.
 
 It does not read game-process memory, chat logs, SavedVariables contents, Discord
-messages, or voice audio. Screen captures are not uploaded or saved by the
-companion's capture path. Local diagnostic logs can contain character names.
+messages, or voice audio. Automatic scans do not save or upload screen captures.
+Local diagnostic logs can contain character names.
 
 Read [PRIVACY.md](PRIVACY.md) for local files, network destinations, backend storage,
 and links to the implementation. Public source makes inspection possible; it is

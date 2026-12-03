@@ -1,5 +1,5 @@
 #define MyAppName "AltSync"
-#define MyAppVersion "0.7.3"
+#define MyAppVersion "0.7.4"
 #ifndef MyAppId
 #define MyAppId "SushiCode.AltSync"
 #endif
@@ -38,6 +38,7 @@ WizardSmallImageBackColor=#101225
 DisableWelcomePage=no
 CloseApplications=no
 RestartApplications=no
+AppMutex=Local\SushiCode.AltSync.Companion
 [Messages]
 WelcomeLabel1=Welcome to AltSync
 WelcomeLabel2=Your character. Your Discord identity.%n%nSetup will install AltSync and its bundled WoW addon files on your computer.%n%nAfter installation, AltSync will guide you through connecting Discord, enabling your servers, and choosing your game.

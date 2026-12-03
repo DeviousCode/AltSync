@@ -8,7 +8,7 @@ policy as well. This is an implementation description, not an independent audit.
 
 | Access | Purpose and implementation |
 | --- | --- |
-| Small desktop screen regions | Find the addon's encoded character marker in up to nine positions. Each region is at most 512x128 pixels. [positions.py](positions.py), [session_bridge.py](session_bridge.py) |
+| Bounded desktop screen regions | Find the addon's encoded character marker in up to nine positions. Initial regions are at most 512x128 pixels; a fallback pass allows up to 2048x128 for markers enlarged by game rendering. [positions.py](positions.py), [session_bridge.py](session_bridge.py) |
 | Process names/executable paths and window information | Locate the selected game, detect Discord, and check window visibility/marker ownership using ordinary Windows APIs. [capture_windows.py](capture_windows.py), [companion.py](companion.py) |
 | Directory change notifications beneath the selected game's WTF directory | Trigger a bounded scan after writes; the watcher receives change signals, not file contents. [handshake.py](handshake.py) |
 | Known installation locations | Find candidate WoW executables and Interface/AddOns directories. [game_install.py](game_install.py) |
@@ -21,8 +21,8 @@ window is bounded to 120 seconds. Regions are ordinary desktop captures, so an
 overlapping application may be present in those pixels; the decoded marker is
 checked for game-window ownership before acceptance.
 
-The production companion's capture path does not write image files or upload
-screen pixels. The separate offline developer UI smoke test saves mock-dashboard
+The companion's capture path does not save image files or upload screen pixels.
+The separate offline developer UI smoke test saves mock-dashboard
 screenshots for layout validation; it is not a player background capture feature.
 
 The application does not read game-process memory, SavedVariables contents, chat

@@ -28,8 +28,10 @@ class AddonHandshakeTests(unittest.TestCase):
             function CreateFrame()
                 local f={shown=true};frames[#frames+1]=f
                 for _,k in ipairs({"SetFrameStrata","SetFrameLevel","SetAlpha","SetToplevel","Raise","EnableMouse","SetSize","ClearAllPoints","SetPoint","RegisterEvent"}) do f[k]=function()end end
+                function f:SetSize(w,h)self.width=w;self.height=h end
                 function f:CreateTexture()
                     local t={SetSize=function()end,ClearAllPoints=function()end,SetPoint=function()end}
+                    function t:SetSize(w,h)self.width=w;self.height=h end
                     function t:SetColorTexture(r,g,b) self.rgb={r,g,b} end
                     textures[#textures+1]=t;return t
                 end
@@ -41,6 +43,27 @@ class AddonHandshakeTests(unittest.TestCase):
             end
         ''')
         self.lua.execute(Path('addon/AltSync/AltSync.lua').read_text())
+
+    def test_sizes_at_different_ui_scales_keep_the_same_packet(self):
+        source=Path('addon/AltSync/AltSync.lua').read_text()
+        for size in (1,2,3):
+            for scale in (.64,1,1.5):
+                with self.subTest(size=size,scale=scale):
+                    self.setUp()
+                    self.lua.execute('UIParent.GetEffectiveScale=function() return '+str(scale)+' end')
+                    self.lua.execute(source.replace('local cellPixels=1','local cellPixels='+str(size)))
+                    self.lua.execute('''
+                        frames[4]:OnEvent("LOADING_SCREEN_DISABLED")
+                        frames[4]:OnEvent("PLAYER_ENTERING_WORLD",true,false)
+                        assert(frames[3]:IsShown())
+                    ''')
+                    frame=self.lua.globals().frames[3]
+                    self.assertAlmostEqual(frame.width*scale,120*size)
+                    self.assertAlmostEqual(frame.height*scale,size)
+                    textures=self.lua.globals().textures
+                    self.assertAlmostEqual(textures[121].width*scale,size)
+                    pixels=[tuple(round(textures[i].rgb[j]*255) for j in (1,2,3)) for i in range(121,241)]
+                    self.assertEqual(read_cells(pixels)['first'],'Sushi')
 
     def test_wait_for_loading_then_show_once_and_decode(self):
         self.lua.execute('''

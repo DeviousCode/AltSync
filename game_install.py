@@ -34,9 +34,10 @@ def scan():
         except OSError:pass
     return sorted(found,key=str)
 
-def install(exe,source,position='TOPLEFT'):
-    from positions import POSITIONS
+def install(exe,source,position='TOPLEFT',marker_size=1):
+    from positions import POSITIONS, MARKER_SIZES
     if position not in POSITIONS.values():raise ValueError('Invalid marker position')
+    if type(marker_size) is not int or marker_size not in MARKER_SIZES.values():raise ValueError('Invalid marker size')
     exe=Path(exe).resolve()
     if exe not in candidates(exe.parent):
         raise ValueError('Select a WoW executable beside Interface/AddOns.')
@@ -56,6 +57,8 @@ def install(exe,source,position='TOPLEFT'):
         raise ValueError('The bundled AltSync manifest is not the expected Forever addon.')
     payload['AltSync.lua']=payload['AltSync.lua'].replace(
         b'local markerPosition="TOPLEFT"', ('local markerPosition="'+position+'"').encode('ascii'))
+    payload['AltSync.lua']=payload['AltSync.lua'].replace(
+        b'local cellPixels=1', ('local cellPixels='+str(marker_size)).encode('ascii'))
     target=exe.parent/'Interface'/'AddOns'/'AltSync'
     if target.is_symlink() or (target.exists() and not target.is_dir()):
         raise ValueError('Unexpected AltSync folder; repair it manually.')

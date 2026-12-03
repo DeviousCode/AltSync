@@ -64,9 +64,67 @@ def _header_candidates(picture):
         for match in re.finditer(b'\xff+',data[y*w:(y+1)*w]):
             yield match.start(),y
 
-def scan_frame(picture,previous=None,search=True):
+def _scan_frame(picture,previous=None,search=True):
     candidates=_header_candidates(picture) if hasattr(picture,'bgra') else None
     return scan(picture.pixel,picture.width,picture.height,previous,search,candidates=candidates)
+
+
+def _color_profiles(picture):
+    """Learn a shared display brightness curve from the five known header cells.
+
+    Calibration requires red, gray, green, orange, and mid-green runs with
+    consistent spacing. It does not infer a packet from arbitrary scene colors.
+    """
+    from PIL import Image,ImageChops
+    image=Image.frombytes('RGB',(picture.width,picture.height),picture.bgra,'raw','BGRX')
+    red,green,blue=image.split()
+    red_mask=bytes(255 if 40<=v<=220 else 0 for v in range(256))
+    zero_mask=bytes(255 if v<=TOL else 0 for v in range(256))
+    mask=ImageChops.darker(red.point(red_mask),green.point(zero_mask))
+    data=ImageChops.darker(mask,blue.point(zero_mask)).tobytes()
+    w,h=picture.width,picture.height;pixel=image.getpixel;seen=set()
+    for y in range(h):
+        for match in re.finditer(b'\xff+',data[y*w:(y+1)*w]):
+            end=match.start();runs=[];shades=[]
+            for _ in range(5):
+                if end>=w:break
+                begin=end;color=pixel((begin,y))
+                while end<w and end-begin<20 and all(abs(a-b)<=12 for a,b in zip(pixel((end,y)),color)):end+=1
+                runs.append((begin,end));shades.append(color)
+            if len(shades)!=5:continue
+            a,b,c,d,e=shades;mid=sum(b)/3
+            if not (max(b)-min(b)<=TOL and abs(a[0]-mid)<=TOL and
+                    c[0]<=TOL and c[1]>=255-TOL and c[2]<=TOL and
+                    d[0]>=255-TOL and abs(d[1]-mid)<=TOL and d[2]<=TOL and
+                    e[0]<=TOL and mid+20<e[1]<235 and e[2]<=TOL):continue
+            centers=[(start+stop-1)/2 for start,stop in runs]
+            pitch=sum((i-2)*v for i,v in enumerate(centers))/10
+            if not .85<=pitch<=16.3 or any(abs(v-(sum(centers)/5+(i-2)*pitch))>1.5 for i,v in enumerate(centers)):continue
+            profile=(0,round(mid),e[1],255)
+            if profile in seen:continue
+            seen.add(profile)
+            yield image,profile
+
+
+def scan_frame(picture,previous=None,search=True):
+    found,anchor=_scan_frame(picture,previous,search)
+    if found or not search or not hasattr(picture,'bgra'):return found,anchor
+    from types import SimpleNamespace
+    for original,profile in _color_profiles(picture):
+        table=[]
+        for value in range(256):
+            level=min(range(4),key=lambda i:abs(value-profile[i]))
+            # Preserve rejection of colors too far from any calibrated level.
+            table.append(level*85 if abs(value-profile[level])<=TOL else 42)
+        corrected=original.point(table*3)
+        calibrated=SimpleNamespace(width=picture.width,height=picture.height,
+            bgra=corrected.tobytes('raw','BGRX'),pixel=lambda x,y:corrected.getpixel((x,y)))
+        found,anchor=_scan_frame(calibrated,previous,search)
+        if found:
+            import logging
+            logging.getLogger('AltSync.companion').info('Marker color calibration confirmed by checksum: %s',profile)
+            return found,anchor
+    return None,anchor
 
 def decode_at(pixel,w,h,a):
     def cell(i):return int(a.x+(i%a.cols+.5)*a.pitch),int(a.y+(i//a.cols+.5)*a.pitch)
@@ -126,6 +184,25 @@ def scan(pixel,w,h,previous=None,search=True,*,candidates=None):
                         a=Anchor(x0+dx,top+dy,pitch,cols)
                         found=decode_at(pixel,w,h,a)
                         if found:return found,a
+        # A short header's rounded pixel runs cannot measure a fractional
+        # pitch precisely enough for all 120 cells. The coarse 1/40 steps
+        # above can drift by several pixels at the far end of a window-scaled
+        # bar (for example 4/3 pixels per cell). Refine only a matching header,
+        # using subpixel steps that drift at most 1/4 pixel across the packet.
+        # Sample the known header row directly: horizontal scaling need not
+        # equal the row's rendered height. Full packet checksum still gates
+        # every accepted result; no enlarged capture or relaxed colors.
+        mean=sum(centers)/len(centers)
+        middle=round(p*480)
+        for step in range(193):
+            for units in ((middle,) if step==0 else (middle+step,middle-step)):
+                pitch=units/480
+                if not .9<=pitch<=16.3:continue
+                origin=mean-2.5*pitch+.5
+                for dx in (0,-.25,.25,-.5,.5,-.75,.75,-1,1):
+                    a=Anchor(origin+dx,y+.5-pitch/2,pitch,120)
+                    found=decode_at(pixel,w,h,a)
+                    if found:return found,a
     return None,previous
 
 @dataclass

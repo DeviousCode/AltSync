@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.4 - Adaptive barcode detection
+- Calibrate captured barcode colors from the known header when brightness
+  processing changes encoded levels. The affected windowed ultrawide player
+  confirmed the fix works; full packet checksum validation remains required.
+- Refine fractional cell-width detection and retain the initial small captures
+  with a wider fallback for markers enlarged by game rendering.
+- Add Standard (120x1), Larger (240x2), and Largest (360x3) barcode size choices.
+  Preserve the chosen size during position changes and addon repair; reload
+  WoW after applying a size change. Standard remains the default.
+- Bundle addon 0.6.1 with the existing AS4 protocol and marker timing.
+- Consolidate the temporary fixes into the normal in-place upgrade installer;
+  remove scan-report controls and standalone troubleshooting patch installers.
+- Log game client dimensions and desktop origin when capture geometry changes.
+
 ## Hosted backend — Automatic server discovery
 - Discover mutual Discord servers from current bot installations rather than a
   seeded test-server list. Existing companions can refresh without reinstalling.

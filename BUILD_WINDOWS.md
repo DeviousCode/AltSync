@@ -51,15 +51,15 @@ After reviewing and staging the intended source files in Git:
 
 ```bat
 python tools/audit_release.py --bundle dist/AltSync
-python tools/export_source.py --output release/AltSync-0.7.3-source.zip
-python tools/write_checksums.py --output release/SHA256SUMS.txt release/AltSync_Setup.exe release/AltSync-0.7.3-source.zip
+python tools/export_source.py --output release/AltSync-0.7.4-source.zip
+python tools/write_checksums.py --output release/SHA256SUMS.txt release/AltSync_Setup.exe release/AltSync-0.7.4-source.zip
 ```
 
 The source export contains tracked source and generated dependency notices,
 not .git, private deployment configuration, environments, caches, logs or builds.
 No GitHub upload or release publication is performed by these commands.
 The GitHub Actions Windows workflow builds and attests these files. A matching
-version tag (for example v0.7.3) also publishes them as a GitHub Release after
+version tag (for example v0.7.4) also publishes them as a GitHub Release after
 checksum and provenance verification. Manual workflow runs produce artifacts only.
 
 ## Validation
@@ -104,11 +104,13 @@ python -m pip install -r requirements-test.txt
 python -m unittest discover -v
 ```
 
-The suite has 60 tests, including the first-run guide, explicit server opt-in,
-game/addon readiness gating and last-name formatting. Current dashboard outline
-movement remains covered by the dashboard smoke test. In cloudflare, npm test
-runs 11 backend groups; npm run
-benchmark:mock runs the 100-user offline simulation with mocked Discord only.
+The suite covers barcode colors and scaling, explicit server opt-in, game/addon
+readiness, nickname formatting, session recovery, and the dashboard. The managed local shell blocks the loopback socket required to initialize
+asyncio test loops. Local validation runs 63 synchronous tests; four asynchronous
+tests remain blocked there. The GitHub Python 3.12 workflow uses ordinary
+unittest discovery. In cloudflare,
+run npm run typecheck and npm test; benchmark:mock is an offline simulation
+with mocked Discord only.
 
 Local operational archives and older builds are excluded from the source tree.
 Saved credentials remain in current-user DPAPI storage, not in the repository

@@ -96,7 +96,7 @@ local function safeStart()
     local ok,err=pcall(start)
     if not ok then
         cancelTimers(); f:Hide()
-        print("AltSync 0.6.0 handshake error: "..tostring(err))
+        print("AltSync 0.6.1 handshake error: "..tostring(err))
     end
 end
 for _,e in ipairs({"PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","PLAYER_LOGOUT","UI_SCALE_CHANGED","LOADING_SCREEN_ENABLED","LOADING_SCREEN_DISABLED"}) do events:RegisterEvent(e) end
@@ -122,5 +122,5 @@ SLASH_ALTSYNC1="/altsync"
 SlashCmdList.ALTSYNC=function(msg)
     local a,b=UnitName("player")
     safeStart()
-    print("AltSync 0.6.0: "..safe(a,24).." "..safe(b,24).." | "..safe(GetRealmName(),32).." | "..markerPosition.." 120x1 bar "..(f:IsShown() and "shown for 15 seconds" or "not shown; identity unavailable or an error occurred"))
+    print("AltSync 0.6.1: "..safe(a,24).." "..safe(b,24).." | "..safe(GetRealmName(),32).." | "..markerPosition.." "..(120*cellPixels).."x"..cellPixels.." bar "..(f:IsShown() and "shown for 15 seconds" or "not shown; identity unavailable or an error occurred"))
 end

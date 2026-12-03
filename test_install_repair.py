@@ -39,4 +39,14 @@ class InstallRepairTests(unittest.TestCase):
         self.target.mkdir();(self.target/'AltSync.lua').mkdir()
         with self.assertRaises(ValueError):install(self.exe,SOURCE)
         self.assertFalse((self.target/'AltSync.toc').exists())
+    def test_marker_size_and_position_survive_each_install(self):
+        for size in (1,2,3):
+            install(self.exe,SOURCE,'CENTER',size)
+            source=(self.target/'AltSync.lua').read_text()
+            self.assertIn('local cellPixels='+str(size),source)
+            self.assertIn('local markerPosition="CENTER"',source)
+        before=(self.target/'AltSync.lua').read_bytes()
+        for invalid in (0,4,True,1.5,'2',None):
+            with self.assertRaises(ValueError):install(self.exe,SOURCE,'CENTER',invalid)
+            self.assertEqual((self.target/'AltSync.lua').read_bytes(),before)
 if __name__=='__main__':unittest.main()

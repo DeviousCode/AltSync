@@ -1,5 +1,5 @@
 """Capture geometry for selected WoW executable; ordinary Windows API only."""
-import ctypes, ctypes.wintypes as wt, os
+import ctypes, ctypes.wintypes as wt, os, logging
 from pathlib import Path
 class Windows:
     def __init__(self):
@@ -65,12 +65,17 @@ class Windows:
             self.reason='Unable to locate WoW client area';return None
         if r.right<320 or r.bottom<128:
             self.reason='WoW client area too small';return None
+        geometry=(hwnd,p.x,p.y,r.right,r.bottom)
+        if geometry!=getattr(self,'last_geometry',None):
+            self.last_geometry=geometry
+            logging.getLogger('AltSync.companion').info(
+                'Game capture geometry: HWND %s; client origin (%s, %s); size %sx%s',*geometry)
         # The former full-rectangle Z-order check rejected invisible borders,
         # overlapping windows outside the actual bridge, and some overlays.
         # Gate on the immediate origin, then verify every decoded cell belongs
         # to the selected game before accepting any identity.
         from positions import capture_offset
-        ox,oy,w,h=capture_offset(r.right,r.bottom,position)
+        ox,oy,w,h=capture_offset(r.right,r.bottom,position,getattr(self,'capture_width',512))
         if not any(self.owns_point(hwnd,p.x+ox+x,p.y+oy+y) for x,y in ((2,2),(w//2,h//2),(w-3,h-3))):
             self.reason='WoW marker region is covered — expose the selected position';return None
         self.reason='WoW corner available'

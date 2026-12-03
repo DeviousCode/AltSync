@@ -5,7 +5,7 @@ from pathlib import Path
 from dataclasses import dataclass
 import threading, queue, time, urllib.error, webbrowser, os, urllib.request, json
 
-from positions import POSITIONS
+from positions import POSITIONS, MARKER_SIZES
 from version import __version__
 from window_display import window_display
 from secure_store import read, write, remove
@@ -349,7 +349,7 @@ class Dashboard:
             self.selected_guild=next((g['id'] for g in self.servers if g.get('enabled')),self.servers[0]['id'] if self.servers else None)
         if self.page=='nickname' and not self.current_guild():self.page='overview'
         if self.page=='setup' and not self.credentials:self.setup_step=0
-        view=(self.page,self.selected_guild if self.page=='nickname' else None, (bool(self.credentials),self.busy) if self.page=='settings' else (self.settings.get('exe'),self.settings.get('position'),self.scan_busy,tuple(map(str,self.scan_results))) if self.page=='game' else (self.setup_step,bool(self.credentials),self.busy,repr(self.servers),self.settings.get('exe'),self.addon_ready(),self.scan_busy,tuple(map(str,self.scan_results))) if self.page=='setup' else None)
+        view=(self.page,self.selected_guild if self.page=='nickname' else None, (bool(self.credentials),self.busy) if self.page=='settings' else (self.settings.get('exe'),self.settings.get('position'),self.settings.get('marker_size',1),self.scan_busy,tuple(map(str,self.scan_results))) if self.page=='game' else (self.setup_step,bool(self.credentials),self.busy,repr(self.servers),self.settings.get('exe'),self.addon_ready(),self.scan_busy,tuple(map(str,self.scan_results))) if self.page=='setup' else None)
         if self._view!=view:
             for child in self.body.winfo_children():child.destroy()
             self._view=view;self._account_key=None;self._game_key=None
@@ -361,7 +361,7 @@ class Dashboard:
             self.pause_button.configure(text='▶ Resume' if self.paused.get() else 'Ⅱ Pause');self.paint_session()
             key=(repr(self.servers),bool(self.credentials),self.busy,self.server_page)
             if key!=self._account_key:self._account_key=key;self.render_servers()
-            key=(self.settings.get('exe'),self.settings.get('position'),self.scan_busy,tuple(map(str,self.scan_results)),self.addon_ready())
+            key=(self.settings.get('exe'),self.settings.get('position'),self.settings.get('marker_size',1),self.scan_busy,tuple(map(str,self.scan_results)),self.addon_ready())
             if key!=self._game_key:self._game_key=key;self.render_game_details()
             self.game_disclosure.configure(text='⌄' if self.game_expanded else '›')
             if self.game_expanded and not self.game_details.winfo_manager():self.game_details.pack(fill='x',pady=(self.px(7),0))
@@ -521,7 +521,25 @@ class Dashboard:
         monitor=tk.Frame(r,bg=self.bg,padx=2,pady=2);monitor.pack(side='right')
         for i,(name,pos) in enumerate(POSITIONS.items()):
             active=pos==self.settings.get('position','TOPLEFT');b=self.button(monitor,'━',lambda p=pos:self.position(p),primary=active,quiet=not active,icon=True,width=2);b.configure(pady=0);b.grid(row=i//3,column=i%3,padx=1,pady=1);self.tooltip(b,name)
+        self.marker_size_control(f)
         self.label(f,var=self.scan_status,muted=True,wrap=True,size=8).pack(fill='x')
+    def marker_size_control(self,parent):
+        row=self.row(parent)
+        self.label(row,'Barcode size',bold=True).pack(side='left')
+        selected=next((name for name,value in MARKER_SIZES.items() if value==self.settings.get('marker_size',1)),next(iter(MARKER_SIZES)))
+        choice=ttk.Combobox(row,values=list(MARKER_SIZES),state='readonly',width=22)
+        choice.set(selected);choice.pack(side='right')
+        choice.bind('<<ComboboxSelected>>',lambda event:self.marker_size(MARKER_SIZES[choice.get()]))
+        self.label(parent,'Try Larger if detection fails. Changing size requires /reload in WoW.',muted=True,wrap=True,size=8).pack(fill='x')
+        self.marker_size_choice=choice
+    def marker_size(self,size):
+        try:
+            if type(size) is not int or size not in MARKER_SIZES.values():raise ValueError('Invalid marker size')
+            if self.settings.get('exe'):install(self.settings['exe'],ROOT/'addon'/'AltSync',self.settings.get('position','TOPLEFT'),size)
+            self.settings['marker_size']=size;save_settings(self.settings);self.update(marker_size=size)
+            self.scan_status.set('Barcode size saved. Type /reload in WoW, then Rescan character and /altsync.')
+            self._game_key=None;self.render()
+        except Exception as e:self.scan_status.set(str(e))
     def addon_ready(self):
         exe=self.settings.get('exe');addon=Path(exe).parent/'Interface'/'AddOns'/'AltSync' if exe else None
         return bool(addon and Path(exe).is_file() and all((addon/n).is_file() for n in ('AltSync.toc','AltSync.lua')))
@@ -554,6 +572,7 @@ class Dashboard:
         monitor=tk.Frame(r,bg=self.bg,padx=self.px(3),pady=self.px(3),highlightthickness=1,highlightbackground=self.line);monitor.pack(side='right')
         for i,(name,pos) in enumerate(POSITIONS.items()):
             active=pos==self.settings.get('position','TOPLEFT');b=self.button(monitor,'━',lambda p=pos:self.position(p),primary=active,quiet=not active,icon=True,width=2);b.configure(pady=self.px(2));b.grid(row=i//3,column=i%3,padx=1,pady=1,sticky='nsew')
+        self.marker_size_control(f)
         self.label(f,var=self.scan_status,muted=True,wrap=True).pack(fill='x',pady=(self.px(4),0))
     def settings_page(self,body):
         self.button(body,'Open setup guide',self.open_setup,quiet=True).pack(anchor='w',pady=(0,self.px(5)))
@@ -672,11 +691,11 @@ class Dashboard:
         if p:self.choose_game(p)
     def choose_game(self,exe):
         if not messagebox.askyesno('Confirm Forever client','Install only AltSync into this game?\n'+str(exe)):return
-        try:install(exe,ROOT/'addon'/'AltSync',self.settings.get('position','TOPLEFT'));self.settings['exe']=str(Path(exe).resolve());save_settings(self.settings);self.update(exe=self.settings['exe']);self.scan_status.set('Addon installed. Restart or reload WoW.');self._game_key=None;self.render()
+        try:install(exe,ROOT/'addon'/'AltSync',self.settings.get('position','TOPLEFT'),self.settings.get('marker_size',1));self.settings['exe']=str(Path(exe).resolve());save_settings(self.settings);self.update(exe=self.settings['exe']);self.scan_status.set('Addon installed. Restart or reload WoW.');self._game_key=None;self.render()
         except Exception as e:self.scan_status.set(str(e))
     def position(self,pos):
         try:
-            if self.settings.get('exe'):install(self.settings['exe'],ROOT/'addon'/'AltSync',pos)
+            if self.settings.get('exe'):install(self.settings['exe'],ROOT/'addon'/'AltSync',pos,self.settings.get('marker_size',1))
             self.settings['position']=pos;save_settings(self.settings);self.update(position=pos);self.scan_status.set('Position saved. Reload WoW.');self._game_key=None;self.render()
         except Exception as e:self.scan_status.set(str(e))
     def show(self):self.root.deiconify();self.root.lift();self.root.focus_force()

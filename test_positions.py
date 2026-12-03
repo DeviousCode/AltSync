@@ -52,3 +52,49 @@ class PositionTests(unittest.TestCase):
                 folder=install(exe,'addon/AltSync',position)
                 self.assertIn('local markerPosition="'+position+'"',(folder/'AltSync.lua').read_text())
             self.assertRaises(ValueError,install,exe,'addon/AltSync','INVALID')
+
+    def test_larger_markers_fit_and_decode_at_every_position(self):
+        palette=list(colors(encode('Holy','Countenance','Realm',9)))
+        for width,height in ((1920,1080),(3440,1440),(5120,1440)):
+            for size in (2,3):
+                for position in POSITIONS.values():
+                    with self.subTest(resolution=(width,height),size=size,position=position):
+                        ox,oy,w,h=capture_offset(width,height,position)
+                        x=2 if 'LEFT' in position else width-120*size-2 if 'RIGHT' in position else (width-120*size)//2
+                        y=2 if 'TOP' in position else height-size-2 if 'BOTTOM' in position else (height-size)//2
+                        x-=ox;y-=oy
+                        self.assertTrue(0<=x and x+120*size<=w and 0<=y and y+size<=h)
+                        def pixel(px,py):
+                            index=(px-x)//size
+                            return palette[index] if y<=py<y+size and 0<=index<120 else (13,19,23)
+                        frame,_=scan(pixel,w,h)
+                        self.assertEqual(frame['first'],'Holy')
+
+    def test_scaled_large_marker_needs_wide_capture_fallback(self):
+        from types import SimpleNamespace
+        palette=list(colors(encode('Holy','Countenance','Realm',9)))
+        for position in ('TOP','TOPRIGHT','CENTER'):
+            with self.subTest(position=position):
+                width,height=3440,1440
+                # A nominal 360px marker at 2x game scaling is 720px wide.
+                size=6
+                x=width-120*size-2 if position=='TOPRIGHT' else (width-120*size)//2
+                y=2 if position.startswith('TOP') else (height-size)//2
+                class Window:
+                    capture_width=512
+                    def region(self,hwnd,pos):
+                        ox,oy,w,h=capture_offset(width,height,pos,self.capture_width)
+                        return dict(left=ox,top=oy,width=w,height=h)
+                    def owns_bridge(self,*args):return True
+                def grab(region):
+                    def pixel(px,py):
+                        sx,sy=px+region['left'],py+region['top']
+                        i=(sx-x)//size
+                        return palette[i] if y<=sy<y+size and 0<=i<120 else (13,19,23)
+                    return SimpleNamespace(pixel=pixel,width=region['width'],height=region['height'])
+                win=Window()
+                frame,_,found,_,_,_=discover(win,1,grab,position)
+                self.assertIsNotNone(frame)
+                self.assertEqual(frame['first'],'Holy')
+                self.assertEqual(found,position)
+                self.assertEqual(win.capture_width,512)

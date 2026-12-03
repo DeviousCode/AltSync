@@ -25,7 +25,8 @@ def post(path,data,token=None):
     return {'display':'Example','servers':[dict(g) for g in servers]}
 sys.modules['companion']=types.SimpleNamespace(Worker=Worker,ROOT=rootdir,BASE='https://example.invalid',post=post,get_settings=lambda:dict(config),save_settings=lambda s:config.update(s))
 sys.modules['secure_store']=types.SimpleNamespace(read=lambda n:store.get(n,{}),write=lambda n,v:store.update({n:v}),remove=lambda n:store.pop(n,None))
-sys.modules['game_install']=types.SimpleNamespace(scan=lambda:[],install=lambda *a:None)
+installs=[]
+sys.modules['game_install']=types.SimpleNamespace(scan=lambda:[],install=lambda *a:installs.append(a))
 sys.modules['pystray']=types.SimpleNamespace(Icon=Tray,Menu=lambda *a:a,MenuItem=lambda *a,**kw:a)
 from dashboard import Dashboard
 import dashboard
@@ -70,6 +71,16 @@ d.save_server(d.current_guild(),True,'first','Draft alias',editing=True);assert 
 d.goto('nickname');d.edit_alias.set('Unsubmitted');d.goto('overview');d.save_server(d.current_guild(),False,'first','Draft alias');assert posts[-1][1]['override']=='Draft alias' and not d.current_guild()['enabled']
 d.selected_guild='2';d.refresh();assert d.selected_guild=='2'
 shell=d.shell;details=d.game_details;d.toggle_game();shot('game.png');assert d.game_details.winfo_manager();expanded=root.winfo_height();d.toggle_game();root.update();assert not d.game_details.winfo_manager() and root.winfo_height()<expanded;assert d.shell is shell and d.game_details is details;d.toggle_game();d.rescan();assert d.worker.rescan.is_set();d.position('BOTTOMRIGHT');assert config['position']=='BOTTOMRIGHT'
+d.marker_size(2);assert config['marker_size']==2 and installs[-1][-1]==2
+assert d.marker_size_choice.get()=='Larger (240 x 2)'
+d.position('CENTER');assert installs[-1][-2:]==('CENTER',2)
+d.marker_size(3);assert config['marker_size']==3 and installs[-1][-1]==3
+d.marker_size(4);assert config['marker_size']==3
+# Failed writes must preserve the previously saved size.
+def fail_install(*args):raise OSError('Read-only game folder')
+original_install=dashboard.install;dashboard.install=fail_install
+d.marker_size(1);assert config['marker_size']==3 and 'Read-only' in d.scan_status.get()
+dashboard.install=original_install
 d.goto('settings');shot('settings.png');d.theme.set('Light');d.save_theme();d.goto('overview');d.toggle_game();shot('light.png')
 root.geometry('460x440');root.update();d.goto('overview');shot('minimum.png')
 # Outline dragging: actual main window stationary until commit.

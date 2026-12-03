@@ -1,65 +1,74 @@
 # Validation and known behavior
 
-Current Windows companion: **0.7.3**. Addon: **0.6.0**.
-Live checks used the preconfigured production service, distinct from staging.
+Current Windows companion: **0.7.4**. Addon: **0.6.1**.
 
-## Verified scope
+## 0.7.4 verification
 
-- 60 Python tests and 11 backend test groups passed before the source-only
-  repository cleanup. A targeted UI regression also verifies failed health probes
-  retry after 15 seconds and healthy polling returns to the ordinary interval.
-- Backend nickname behavior is checked against the Python policy, including
-  Unicode, length limits, Full/First/Last name and manual-edit ownership.
-- UI tests cover first-run setup gating, explicit server opt-in, game/addon
-  readiness, saved drafts, outline movement, tray behavior and monitor DPI changes.
-- The owner exercised live Discord OAuth linking, eligible-server discovery,
-  installed-app setup and character nickname updates at the permanent endpoint.
-- Staging separately exercised voice departure, normal exit, crash recovery and
-  manual-name preservation. A forced-crash observation restored after about
-  278 seconds; this is an observation, not a universal bound.
-- Isolated install/uninstall testing used a separate application ID and verified
-  the real application's Windows uninstall registration was unchanged. App
-  shortcuts include Uninstall AltSync; saved credentials/settings are retained.
-- Source and player-bundle audits reject selected private/runtime files and
-  detected credentials. Source archives include a per-file SHA-256 manifest.
-  Artifact checksums cover the installer and corresponding source ZIP.
+- 63 synchronous Python tests passed, covering decoding, fractional scaling,
+  color calibration, marker sizes/positions, installation, session policy,
+  and the offline dashboard. Four asynchronous self-hosted backend tests
+  could not run locally: the managed shell blocks the loopback socket that
+  Python's event loop creates. They remain in ordinary CI test discovery.
+- Backend TypeScript typechecking and all 12 backend tests passed. Discord is
+  mocked in these tests; this is separate from live nickname verification.
+- The executable built for 0.7.4 recovered the same checksum-valid identity
+  from all three complete marker captures supplied by the affected player.
+  The other 15 cropped regions did not produce valid identities.
+- The owner reports the player confirmed live detection working with the
+  color-calibration fix. The exact display/game setting responsible for the
+  brightness transform is unknown; this is not universal display-mode testing.
+- The packaged application identifies itself as 0.7.4, retains the size
+  selector, and excludes the temporary scan-report module and controls.
+- The offline dashboard was exercised on three native monitors and inspected
+  visually. First-run setup, saved drafts, tray behavior, monitor DPI changes,
+  and size selection remain covered.
+- Source/player audits passed. The source archive includes a per-file SHA-256
+  manifest; release checksums identify the installer and matching source ZIP.
+
+## Installer validation scope
+
+The standard per-user installer was compiled with its existing AltSync AppId,
+which supports in-place upgrades. Normal installation requires exiting AltSync.
+A separate smoke identity isolates testing from the real uninstall entry.
+
+The full isolated install test reached Windows integration, then rolled back
+because this managed environment denies Start menu and uninstall-registry writes.
+The payload-only test omitted those blocked integration steps and passed:
+all 1,009 runtime files, license/notices and dependency licenses matched the
+build, and settings/credential sentinels were preserved. This does not establish
+a fresh-machine installation or the complete Windows registration/uninstall
+cycle for 0.7.4.
+Prior 0.7.3 isolated install/uninstall validation is historical evidence only.
 
 ## Known behavior
 
-The optical marker is visible briefly on login/reload. Its position must be
-readable on the desktop during capture. Capture stops after confirmation; no
-continuous pulse is displayed. An unsuccessful scan stops after 120 seconds.
-Use Rescan character and /altsync to retransmit when needed.
+The optical marker appears for 15 seconds on login/reload or `/altsync`.
+Its position must be readable on the desktop during capture. Capture stops
+after confirmation; unsuccessful scans stop after 120 seconds. There is no
+recurring visual heartbeat. Use Rescan character and `/altsync` to retransmit.
 
-One automatic character switch missed the marker despite the game being focused.
-Manual reacquisition succeeded. Two later automatic switches and rapid repeated
-reloads succeeded. The original cause remains unconfirmed. The maintainer elected
-to monitor normal usage and revisit it if it recurs; no speculative detection
-change was applied.
+Sizes are nominal addon sizes: game rendering can scale their physical width.
+Changing a size installs the updated addon into the selected game directory;
+reload WoW afterward. Standard (120 x 1) remains the default.
 
-The separate stale Backend unavailable label was corrected in 0.7.3. This status
-fix does not claim to solve the earlier optical miss.
+An earlier intermittent automatic marker miss remains distinct from the
+confirmed brightness-shift failure. It was not proven to have the same cause.
+The separate stale backend-health label was fixed in 0.7.3.
 
-## Limits of validation
+## Retained backend evidence and limits
 
-Tests with mocked Discord and synthetic deployed accounts are explicitly separate
-from live nickname tests. The source has not had an independent security audit.
-The installer is unsigned, and clean-machine testing without Python, extended
-memory soak and sustained live multi-user/multi-server usage are not exhaustive.
-GitHub Actions runs backend regression checks on source changes. The Windows
-release workflow completed successfully for v0.7.3:
+Earlier production checks covered OAuth linking, server discovery and nickname
+updates. Staging separately exercised voice departure, normal exit, crash recovery
+and manual-name preservation. One forced-crash restoration took about 278 seconds;
+that observation is not a universal recovery bound. Production restoration has
+not been revalidated to the same extent as staging for this release.
+
+The installer remains unsigned. No independent security audit, exhaustive clean
+machine testing, extended memory soak, or sustained live multi-user workload is
+claimed. Compatible backend code was not changed for this release. Free-tier
+request success is not proof of CPU headroom; see ../cloudflare/CAPACITY.md.
+
+The locally prepared 0.7.4 installer has no GitHub build attestation. A tagged
+GitHub Actions release builds and verifies its own assets. The previously
+verified 0.7.3 run is historical and does not attest this binary:
 https://github.com/DeviousCode/AltSync/actions/runs/46358741293
-It built and audited the player, ran the Python tests, exported matching source,
-and generated provenance for the installer, source archive and checksum file.
-The publication job verified SHA-256 checksums and all three attestations before
-publishing. The four public release downloads were independently downloaded and
-checked against GitHub asset digests; checksum entries and attested subject hashes
-also matched. This establishes the published build provenance, not an independent
-security audit or a new live gameplay test of the GitHub-built executable.
-
-Successful free-tier requests are not proof of CPU headroom: some samples exceeded
-10 ms. See ../cloudflare/CAPACITY.md. Production-origin voice-exit/termination
-restoration has not been separately confirmed to the same extent as staging.
-
-The branded welcome and license pages were visually inspected. The finish page
-shares the sidebar design but was not independently inspected interactively.

@@ -52,16 +52,16 @@ jobs:
       - name: Audit player and source
         run: .\.venv-build\Scripts\python.exe tools/audit_release.py --bundle dist/AltSync
       - name: Export corresponding source
-        run: .\.venv-build\Scripts\python.exe tools/export_source.py --output release/AltSync-0.7.3-source.zip
+        run: .\.venv-build\Scripts\python.exe tools/export_source.py --output release/AltSync-0.7.4-source.zip
       - name: Write artifact checksums
-        run: .\.venv-build\Scripts\python.exe tools/write_checksums.py --output release/SHA256SUMS.txt release/AltSync_Setup.exe release/AltSync-0.7.3-source.zip
+        run: .\.venv-build\Scripts\python.exe tools/write_checksums.py --output release/SHA256SUMS.txt release/AltSync_Setup.exe release/AltSync-0.7.4-source.zip
       - name: Attest release files
         id: provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
             release/AltSync_Setup.exe
-            release/AltSync-0.7.3-source.zip
+            release/AltSync-0.7.4-source.zip
             release/SHA256SUMS.txt
       - name: Preserve attestation bundle
         shell: powershell
@@ -74,7 +74,7 @@ jobs:
           path: |
             release/AltSync_Setup.exe
             release/SHA256SUMS.txt
-            release/AltSync-0.7.3-source.zip
+            release/AltSync-0.7.4-source.zip
             release/AltSync-build-attestation.json
           if-no-files-found: error
   publish:
@@ -99,11 +99,11 @@ jobs:
         run: |
           sha256sum --check SHA256SUMS.txt
           gh attestation verify AltSync_Setup.exe --repo "$GITHUB_REPOSITORY"
-          gh attestation verify AltSync-0.7.3-source.zip --repo "$GITHUB_REPOSITORY"
+          gh attestation verify AltSync-0.7.4-source.zip --repo "$GITHUB_REPOSITORY"
           gh attestation verify SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" --verify-tag --title "AltSync $RELEASE_TAG" --notes-file docs/RELEASE_NOTES_0.7.3.md release/AltSync_Setup.exe release/AltSync-0.7.3-source.zip release/SHA256SUMS.txt release/AltSync-build-attestation.json
+          gh release create "$RELEASE_TAG" --verify-tag --title "AltSync $RELEASE_TAG" --notes-file docs/RELEASE_NOTES_0.7.4.md release/AltSync_Setup.exe release/AltSync-0.7.4-source.zip release/SHA256SUMS.txt release/AltSync-build-attestation.json
